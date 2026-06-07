@@ -10,6 +10,7 @@ export const parseSubprocessMetadataSchema = z.looseObject({
   title: z.string().nullish(),
   description: z.string().nullish(),
   image: z.string().nullish(),
+  imageDataUri: z.string().nullish(),
   logo: z.string().nullish(),
   author: z.string().nullish(),
   publisher: z.string().nullish(),

@@ -44,6 +44,7 @@ yarn-error.log*
 # The sqlite database
 **/*.db
 data
+.data
 
 # PWA Files
 **/public/sw.js

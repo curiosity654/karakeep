@@ -75,8 +75,9 @@ class LitequeQueueClient implements QueueClient {
   }
 
   createQueue<T>(name: string, options: QueueOptions): Queue<T> {
-    if (this.queues.has(name)) {
-      throw new Error(`Queue ${name} already exists`);
+    const existingQueue = this.queues.get(name);
+    if (existingQueue) {
+      return existingQueue as LitequeQueueWrapper<T>;
     }
     const lq = new LQ<T>(name, this.db, {
       defaultJobArgs: { numRetries: options.defaultJobArgs.numRetries },

@@ -134,6 +134,12 @@ export default function ReaderViewPage() {
                         lineHeight: settings.lineHeight,
                       }}
                       bookmarkId={bookmarkId}
+                      archiveAssetId={
+                        bookmark.content.type == BookmarkTypes.LINK
+                          ? (bookmark.content.fullPageArchiveAssetId ??
+                            bookmark.content.precrawledArchiveAssetId)
+                          : null
+                      }
                       readOnly={!isOwner}
                       progressBarStyle={{ position: "fixed", top: "3.5rem" }}
                     />

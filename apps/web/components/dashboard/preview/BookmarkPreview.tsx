@@ -234,7 +234,10 @@ export default function BookmarkPreview({
   return (
     <>
       {/* Render original layout for wide screens */}
-      <div className="hidden h-full flex-col overflow-hidden bg-background lg:flex">
+      <div
+        data-bookmark-preview-root
+        className="hidden h-full flex-col overflow-hidden bg-background lg:flex"
+      >
         <div className="flex min-h-0 flex-1">
           <div className="relative h-full flex-1 overflow-auto px-4 py-4">
             <button
@@ -257,7 +260,10 @@ export default function BookmarkPreview({
         </div>
       </div>
       {/* Render tabbed layout for narrow/vertical screens */}
-      <div className="flex h-full w-full flex-col overflow-hidden lg:hidden">
+      <div
+        data-bookmark-preview-root
+        className="flex h-full w-full flex-col overflow-hidden lg:hidden"
+      >
         <Tabs
           value={activeTab}
           onValueChange={setActiveTab}

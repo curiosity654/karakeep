@@ -1,8 +1,9 @@
 import { FullPageSpinner } from "@/components/ui/full-page-spinner";
 import { toast } from "@/components/ui/sonner";
+import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/i18n/client";
 import { useQuery } from "@tanstack/react-query";
-import { FileX } from "lucide-react";
+import { Archive, FileX } from "lucide-react";
 
 import BookmarkHTMLHighlighter from "@karakeep/shared-react/components/BookmarkHtmlHighlighter";
 import ScrollProgressTracker from "@karakeep/shared-react/components/ScrollProgressTracker";
@@ -17,14 +18,27 @@ import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 
 import ReadingProgressBanner from "./ReadingProgressBanner";
 
+function ArchiveFallbackButton({ assetId }: { assetId: string }) {
+  return (
+    <Button asChild variant="outline">
+      <a href={`/api/assets/${assetId}`} target="_blank" rel="noreferrer">
+        <Archive className="mr-2 h-4 w-4" />
+        Archive
+      </a>
+    </Button>
+  );
+}
+
 export default function ReaderView({
   bookmarkId,
+  archiveAssetId,
   className,
   style,
   readOnly,
   progressBarStyle,
 }: {
   bookmarkId: string;
+  archiveAssetId?: string | null;
   className?: string;
   style?: React.CSSProperties;
   readOnly: boolean;
@@ -46,7 +60,12 @@ export default function ReaderView({
       {
         select: (data) =>
           data.content.type == BookmarkTypes.LINK
-            ? data.content.htmlContent
+            ? {
+                archiveAssetId:
+                  data.content.fullPageArchiveAssetId ??
+                  data.content.precrawledArchiveAssetId,
+                htmlContent: data.content.htmlContent,
+              }
             : null,
       },
     ),
@@ -65,6 +84,9 @@ export default function ReaderView({
   } = useReadingProgress({
     bookmarkId,
   });
+
+  const fallbackArchiveAssetId =
+    archiveAssetId ?? cachedContent?.archiveAssetId;
 
   const { mutate: createHighlight } = useCreateHighlight({
     onSuccess: () => {
@@ -111,7 +133,7 @@ export default function ReaderView({
   let content;
   if (isCachedContentLoading) {
     content = <FullPageSpinner />;
-  } else if (!cachedContent) {
+  } else if (!cachedContent?.htmlContent) {
     content = (
       <div className="flex h-full w-full items-center justify-center p-4">
         <div className="max-w-sm space-y-4 text-center">
@@ -128,6 +150,9 @@ export default function ReaderView({
               {t("preview.fetch_error_description")}
             </p>
           </div>
+          {fallbackArchiveAssetId && (
+            <ArchiveFallbackButton assetId={fallbackArchiveAssetId} />
+          )}
         </div>
       </div>
     );
@@ -152,7 +177,7 @@ export default function ReaderView({
         <BookmarkHTMLHighlighter
           className={className}
           style={style}
-          htmlContent={cachedContent || ""}
+          htmlContent={cachedContent.htmlContent}
           highlights={highlights?.highlights ?? []}
           readOnly={readOnly}
           onDeleteHighlight={(h) =>

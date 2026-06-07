@@ -1502,6 +1502,103 @@ async function downloadAndStoreImage(
   );
 }
 
+function parseImageDataUri(dataUri: string) {
+  const match = dataUri.match(/^data:([^;,]+);base64,(.+)$/s);
+  if (!match) {
+    return null;
+  }
+
+  const contentType = normalizeContentType(match[1]);
+  if (!contentType || !IMAGE_ASSET_TYPES.has(contentType)) {
+    return null;
+  }
+
+  return {
+    contentType,
+    asset: Buffer.from(match[2], "base64"),
+  };
+}
+
+async function storeImageDataUri(
+  dataUri: string,
+  userId: string,
+  jobId: string,
+) {
+  return await withSpan(
+    tracer,
+    "crawlerWorker.storeImageDataUri",
+    {
+      attributes: {
+        "job.id": jobId,
+        "user.id": userId,
+        "asset.type": "image",
+      },
+    },
+    async () => {
+      try {
+        if (!serverConfig.crawler.downloadBannerImage) {
+          logger.info(
+            `[Crawler][${jobId}] Skipping storing the inline image as per the config.`,
+          );
+          return null;
+        }
+
+        const parsed = parseImageDataUri(dataUri);
+        if (!parsed) {
+          logger.warn(
+            `[Crawler][${jobId}] Skipping inline image storage as the data URI is unsupported.`,
+          );
+          return null;
+        }
+
+        if (
+          parsed.asset.byteLength >
+          serverConfig.maxAssetSizeMb * 1024 * 1024
+        ) {
+          logger.warn(
+            `[Crawler][${jobId}] Skipping inline image storage as it exceeds maximum allowed size: ${serverConfig.maxAssetSizeMb}MB`,
+          );
+          return null;
+        }
+
+        const { data: quotaApproved, error: quotaError } = await tryCatch(
+          QuotaService.checkStorageQuota(db, userId, parsed.asset.byteLength),
+        );
+
+        if (quotaError) {
+          logger.warn(
+            `[Crawler][${jobId}] Skipping inline image storage due to quota exceeded: ${quotaError.message}`,
+          );
+          return null;
+        }
+
+        const assetId = newAssetId();
+        await saveAsset({
+          userId,
+          assetId,
+          metadata: { contentType: parsed.contentType, fileName: null },
+          asset: parsed.asset,
+          quotaApproved,
+        });
+
+        logger.info(
+          `[Crawler][${jobId}] Stored inline image as assetId: ${assetId} (${parsed.asset.byteLength} bytes)`,
+        );
+
+        return {
+          assetId,
+          userId,
+          contentType: parsed.contentType,
+          size: parsed.asset.byteLength,
+        };
+      } catch (e) {
+        logger.error(`[Crawler][${jobId}] Failed to store inline image: ${e}`);
+        return null;
+      }
+    },
+  );
+}
+
 async function archiveWebpage(
   html: string,
   url: string,
@@ -1994,24 +2091,29 @@ async function crawlAndParseUrl(
       );
       abortSignal.throwIfAborted();
       let imageAssetInfo: DBAssetType | null = null;
-      if (meta.image) {
-        const downloaded = await downloadAndStoreImage(
-          meta.image,
+      const storedInlineImage = meta.imageDataUri
+        ? await storeImageDataUri(meta.imageDataUri, userId, jobId)
+        : null;
+      const downloaded =
+        storedInlineImage ??
+        (meta.image
+          ? await downloadAndStoreImage(
+              meta.image,
+              userId,
+              jobId,
+              abortSignal,
+              runProxy,
+            )
+          : null);
+      if (downloaded) {
+        imageAssetInfo = {
+          id: downloaded.assetId,
+          bookmarkId,
           userId,
-          jobId,
-          abortSignal,
-          runProxy,
-        );
-        if (downloaded) {
-          imageAssetInfo = {
-            id: downloaded.assetId,
-            bookmarkId,
-            userId,
-            assetType: AssetTypes.LINK_BANNER_IMAGE,
-            contentType: downloaded.contentType,
-            size: downloaded.size,
-          };
-        }
+          assetType: AssetTypes.LINK_BANNER_IMAGE,
+          contentType: downloaded.contentType,
+          size: downloaded.size,
+        };
       }
       abortSignal.throwIfAborted();
 

@@ -157,6 +157,10 @@ export default function LinkContentSection({
             lineHeight: settings.lineHeight,
           }}
           bookmarkId={bookmark.id}
+          archiveAssetId={
+            bookmark.content.fullPageArchiveAssetId ??
+            bookmark.content.precrawledArchiveAssetId
+          }
           readOnly={!isOwner}
         />
       </div>

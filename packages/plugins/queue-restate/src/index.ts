@@ -173,8 +173,9 @@ class RestateQueueClient implements QueueClient {
   }
 
   createQueue<T>(name: string, opts: QueueOptions): Queue<T> {
-    if (this.queues.has(name)) {
-      throw new Error(`Queue ${name} already exists`);
+    const existingQueue = this.queues.get(name);
+    if (existingQueue) {
+      return existingQueue as RestateQueueWrapper<T>;
     }
     const wrapper = new RestateQueueWrapper<T>(name, this.client, opts);
     this.queues.set(name, wrapper);

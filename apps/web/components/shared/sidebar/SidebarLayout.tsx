@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import ErrorFallback from "@/components/dashboard/ErrorFallback";
 import Header from "@/components/dashboard/header/Header";
+import DashboardPreviewRouteFallback from "@/components/dashboard/preview/DashboardPreviewRouteFallback";
 import DemoModeBanner from "@/components/DemoModeBanner";
 import { Separator } from "@/components/ui/separator";
 import LoadingSpinner from "@/components/ui/spinner";
@@ -33,6 +34,7 @@ export default function SidebarLayout({
             <Separator />
           </div>
           {modal}
+          <DashboardPreviewRouteFallback />
           <div className="min-h-30 container p-4">
             <ErrorBoundary fallback={<ErrorFallback />}>
               <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
